@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="좀비게임">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preload" as="image" href="/img/main.webp">
+<link rel="preload" as="image" href="/img/game.webp">
+<link rel="preload" as="image" href="/img/rules.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<title>더 지니어스 좀비게임</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="bgfill"></div>
+
+<div id="stage">
+  <!-- 메인 화면 -->
+  <section class="scr" id="scr-main">
+    <img class="bg" src="/img/main.webp" alt="">
+    <button class="hot" style="left:131px;top:1178px;width:677px;height:99px" data-act="openJoin" aria-label="게임참가"></button>
+    <button class="hot" style="left:131px;top:1305px;width:677px;height:106px" data-act="openRules" aria-label="게임설명"></button>
+    <button class="hot" style="left:131px;top:1436px;width:677px;height:107px" data-act="quit" aria-label="끝내기"></button>
+  </section>
+
+  <!-- 게임설명 화면 -->
+  <section class="scr" id="scr-rules">
+    <img class="bg" src="/img/rules.webp" alt="">
+    <button class="hot" style="left:117px;top:1408px;width:706px;height:95px" data-act="closeRules" aria-label="돌아가기"></button>
+  </section>
+
+  <!-- 대기실 -->
+  <section class="scr" id="scr-lobby">
+    <img class="bg dim" src="/img/main.webp" alt="">
+    <div class="panel" id="lobby-panel">
+      <h2 class="ptitle">대기실</h2>
+      <div class="pline"></div>
+      <div class="lobby-head">
+        <span class="h-amber">참가자</span>
+        <span id="lobby-count" class="count">0 / 10명</span>
+      </div>
+      <div id="lobby-players" class="lobby-players"></div>
+      <div class="pline"></div>
+      <div class="h-amber">게임 설정</div>
+      <div id="lobby-settings" class="settings"></div>
+      <div class="pline"></div>
+      <div id="lobby-mycode" class="mycode"></div>
+      <div id="lobby-actions" class="lobby-actions"></div>
+    </div>
+  </section>
+
+  <!-- 게임 화면 -->
+  <section class="scr" id="scr-game">
+    <img class="bg" src="/img/game.webp" alt="">
+    <button id="g-host" class="g-host" data-act="hostMenu" aria-label="방장 메뉴">⚙</button>
+    <div id="g-round" class="g-round"></div>
+    <div id="g-timer-wrap" class="g-timer-wrap">
+      <div id="g-timer-label" class="g-timer-label">라운드 남은 시간</div>
+      <div id="g-timer" class="g-timer">20:00</div>
+    </div>
+    <div id="g-touch" class="g-touch">
+      <div id="g-touch-1" class="t1">내 라운드 터치 0 / 1</div>
+      <div id="g-touch-2" class="t2">라운드 종료까지 터치하지 않으면 좀비가 됩니다.</div>
+    </div>
+    <div id="g-cure" class="g-cure">
+      <div id="g-cure-1" class="c1">치료제 1개</div>
+      <div id="g-cure-2" class="c2"></div>
+    </div>
+    <button id="g-cure-btn" class="g-cure-btn" data-act="cure" aria-label="치료제 사용"></button>
+    <div id="g-grid"></div>
+    <button id="g-id" class="g-id">내 정체 확인 <small>(길게 누르기)</small></button>
+    <div id="g-idview" class="g-idview"></div>
+  </section>
+
+  <div id="modal" class="modal hidden"><div class="mbox" id="mbox"></div></div>
+  <div id="toast" class="toast"></div>
+  <div id="conn" class="conn hidden">서버에 다시 연결하는 중…</div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

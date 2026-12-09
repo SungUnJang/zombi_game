@@ -1,0 +1,10 @@
+{
+  "name": "zombie-game",
+  "version": "1.0.0",
+  "description": "더 지니어스 좀비게임 웹앱",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}
