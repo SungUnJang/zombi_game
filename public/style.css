@@ -39,7 +39,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* ───── 공용 패널 (게임설명 화면 스타일) ───── */
 .panel {
-  position: absolute; left: 70px; right: 70px; top: 365px; bottom: 40px;
+  position: absolute; left: 70px; right: 70px; top: 350px; bottom: 30px;
   background: rgba(6, 12, 15, .93); border: 2px solid rgba(200, 200, 200, .45);
   border-radius: 18px; padding: 28px 46px; display: flex; flex-direction: column;
 }
@@ -48,14 +48,14 @@ button { font-family: inherit; cursor: pointer; }
   font-size: 66px; color: #ece6da; letter-spacing: 2px;
   text-shadow: 0 3px 0 rgba(0,0,0,.6);
 }
-.pline { height: 2px; background: var(--line); margin: 18px 0; flex: none; }
+.pline { height: 2px; background: var(--line); margin: 14px 0; flex: none; }
 .h-amber { color: var(--amber); font-weight: 900; font-size: 40px; }
 
-.lobby-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+.lobby-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
 .count { font-size: 32px; color: #ddd; font-weight: 700; }
 .lobby-players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; flex: none; }
 .lp {
-  height: 68px; border: 2px solid rgba(230, 230, 230, .7); border-radius: 12px;
+  height: 62px; border: 2px solid rgba(230, 230, 230, .7); border-radius: 12px;
   display: flex; align-items: center; justify-content: center; position: relative;
   font-size: 34px; font-weight: 700; background: rgba(0, 0, 0, .35);
 }
@@ -69,17 +69,17 @@ button { font-family: inherit; cursor: pointer; }
 .lp.empty { border-style: dashed; border-color: rgba(255,255,255,.18); color: rgba(255,255,255,.25); font-weight: 400; font-size: 28px; }
 .lp .off { position: absolute; right: 16px; width: 14px; height: 14px; border-radius: 50%; background: #666; }
 
-.settings { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.settings { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .srow { display: flex; align-items: center; justify-content: space-between; font-size: 32px; }
 .srow .lbl { color: #e8e8e8; }
 .step { display: flex; align-items: center; gap: 14px; }
 .step button {
-  width: 66px; height: 60px; border-radius: 12px; border: 2px solid var(--amber); background: transparent;
+  width: 62px; height: 52px; border-radius: 12px; border: 2px solid var(--amber); background: transparent;
   color: var(--amber); font-size: 40px; font-weight: 900; line-height: 1;
 }
 .step button:active { background: rgba(242,169,59,.2); }
 .step .val { min-width: 110px; text-align: center; font-weight: 900; font-size: 38px; color: #fff; }
-.mycode { font-size: 28px; color: #bbb; text-align: center; line-height: 1.5; }
+.mycode { font-size: 26px; color: #bbb; text-align: center; line-height: 1.4; }
 .mycode b { color: var(--amber); font-size: 34px; letter-spacing: 4px; }
 .lobby-actions { display: flex; flex-direction: column; gap: 14px; margin-top: auto; padding-top: 14px; }
 .waittxt { text-align: center; font-size: 30px; color: #ccc; padding: 8px 0; }

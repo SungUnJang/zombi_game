@@ -144,6 +144,7 @@
       ? `<div class="step"><button data-set="${key}" data-d="-1">−</button><span class="val">${val}${unit}</span><button data-set="${key}" data-d="1">+</button></div>`
       : `<div class="step"><span class="val">${val}${unit}</span></div>`;
     $('#lobby-settings').innerHTML = `
+      <div class="srow"><span class="lbl">최소 시작 인원</span>${step('minPlayers', s.minPlayers, '명')}</div>
       <div class="srow"><span class="lbl">최초 좀비 수</span>${step('zombies', s.zombies, '명')}</div>
       <div class="srow"><span class="lbl">라운드 시간</span>${step('roundMin', s.roundMin, '분')}</div>
       <div class="srow"><span class="lbl">라운드 수</span>${step('rounds', s.rounds, '회')}</div>`;
@@ -195,7 +196,7 @@
     const cb = $('#g-cure-btn');
     cb.classList.toggle('used', me.cureUsed);
     cb.textContent = me.cureUsed ? '사용 완료' : '';
-    cb.classList.toggle('urgent', !!me.cureDeadline);
+
 
     // 터치 상대 그리드 (나를 제외한 최대 9명)
     const cols = [[139, 209], [368, 205], [592, 210]];
@@ -217,11 +218,13 @@
     });
     $('#g-grid').innerHTML = html;
 
-    // 정체 보기 화면 내용
-    const roleTxt = me.role === 'zombie' ? '좀비' : '인간';
-    $('#g-idview').innerHTML = `<div class="who">${esc(me.name)}님의 정체</div>
-      <div class="role ${me.role === 'zombie' ? 'z' : 'h'}">${roleTxt}</div>
-      <div class="sub">${me.original ? '<b>최초 좀비</b>입니다. 치료제가 효과가 없습니다.<br>' : ''}
+    // 정체 보기: 처음 배정된 정체 (터치로 감염됐는지는 본인도 알 수 없음)
+    const z = me.original || me.knownZombie;
+    $('#g-idview').innerHTML = `<div class="who">${esc(me.name)}님의 처음 정체</div>
+      <div class="role ${z ? 'z' : 'h'}">${me.original ? '최초 좀비' : '인간'}</div>
+      <div class="sub">${me.original ? '최초 좀비에게는 치료제가 효과가 없습니다.<br>'
+        : me.knownZombie ? '<b>라운드 종료 때 터치하지 않아 좀비가 되었습니다.</b><br>'
+        : '터치로 감염되었는지는 본인도 알 수 없습니다.<br>'}
       재입장 코드 <b>${me.code}</b></div>`;
 
     tickUI();
@@ -236,10 +239,8 @@
       t.classList.toggle('urgent', left <= 60000);
     }
     const c2 = $('#g-cure-2');
-    const d = view.me.cureDeadline;
+    const d = view.me.cureWindowEnd;
     c2.textContent = d && d - sNow() > 0 ? `사용 가능 시간 ${mmss(d - sNow())}` : '';
-    const cl = document.getElementById('m-cure-left');
-    if (cl && d) cl.textContent = mmss(d - sNow());
   }
   setInterval(tickUI, 250);
 
@@ -294,24 +295,16 @@
         : `<h3>당신은 인간입니다</h3><p class="amber">참가자 ${d.total}명 중 최초 좀비 ${d.zombies}명</p>
            <p>매 라운드 최소 1명과 터치하세요.<br>인간끼리 터치하면 승점 1점을 얻습니다.</p>
            <p style="font-size:26px;color:#aaa">정체는 본인만 알 수 있으니 화면을 보여주지 마세요.</p>${ok}`);
-    } else if (n.type === 'infected') {
+    } else if (n.type === 'notouch') {
       vibrate([300, 100, 300]);
-      const why = d.reason === 'notouch' ? '이번 라운드에 아무와도 터치하지 않아 좀비가 되었습니다.' : `${esc(d.byName)}님과의 터치로 감염되었습니다.`;
-      const can = !!view.me.cureDeadline;
-      openModal(k, `<h3 class="red">감염되었습니다</h3><p>${why}</p>
-        ${can ? `<p class="amber">치료제 사용 가능 시간 <span id="m-cure-left">${mmss(view.me.cureDeadline - sNow())}</span></p>
-          <p style="font-size:26px;color:#aaa">감염 후 5분 안에 치료제를 사용하면 인간으로 돌아갑니다.</p>
-          <div class="btns"><button class="btn primary" data-act="cureNow" data-ackid="${n.id}">치료제 사용</button>
-          <button class="btn" data-ack="${n.id}">나중에</button></div>`
-        : `<p style="font-size:26px;color:#aaa">${view.me.cureUsed ? '치료제를 이미 사용해 회복할 수 없습니다.' : ''}</p>${ok}`}`);
-    } else if (n.type === 'cure') {
-      vibrate(150);
-      openModal(k, `<h3 class="${d.ok ? 'green' : 'red'}">${d.ok ? '치료 성공' : '효과 없음'}</h3><p>${esc(d.msg)}</p>${ok}`);
+      openModal(k, `<h3 class="red">좀비가 되었습니다</h3>
+        <p>이번 라운드에 아무와도 터치하지 않아 좀비가 되었습니다.</p>
+        ${d.canCure ? '<p class="amber">5분 안에 치료제를 사용하면 인간으로 돌아갈 수 있습니다.</p>' : ''}${ok}`);
     } else if (n.type === 'roundEnd') {
       vibrate(200);
       openModal(k, `<h3 class="amber">${d.round}라운드 종료</h3>
         <div class="stat"><div>인간<b>${d.humans}</b></div><div class="z">좀비<b>${d.zombies}</b></div></div>
-        <p style="font-size:26px;color:#aaa">총 ${d.rounds}라운드 중 ${d.round}라운드가 끝났습니다.</p>${ok}`);
+        <p style="font-size:26px;color:#aaa">${d.round >= d.rounds ? '마지막 라운드가 끝났습니다. 확인을 누르면 최종 결과가 공개됩니다.' : `총 ${d.rounds}라운드 중 ${d.round}라운드가 끝났습니다.`}</p>${ok}`);
     } else {
       openModal(k, `<p>${esc(JSON.stringify(d))}</p>${ok}`);
     }
@@ -413,10 +406,10 @@
         break;
       }
       case 'cure': cureClick(); break;
-      case 'cureOk': closeModal(); api('useCure'); break;
-      case 'cureNow': {
-        const id = el.dataset.ackid; done.add(id); closeModal();
-        await api('ack', { id }); await api('useCure'); render(); break;
+      case 'cureOk': {
+        closeModal();
+        if (await api('useCure')) toast('치료제를 사용했습니다.');
+        break;
       }
       case 'nextRound': api('nextRound'); break;
       case 'hostMenu':
@@ -455,9 +448,6 @@
     }
     const inn = view.pendingIn.find((r) => r.from === id);
     if (inn) { if (modalKind === 'user') closeModal(); handleModals(); return; }
-    if (view.pendingOut.length) {
-      toast(`${esc(nameOf(view.pendingOut[0].to))}님에게 보낸 요청이 대기 중입니다.`); return;
-    }
     openModal('user', `<h3 class="amber">터치</h3><p><b>${name}</b>님에게 터치를 요청할까요?</p>
       <p style="font-size:26px;color:#aaa">상대가 수락하면 터치가 완료됩니다.</p>
       <div class="btns"><button class="btn primary" data-touchto="${id}">터치 요청</button><button class="btn sm" data-act="close">취소</button></div>`);
@@ -466,7 +456,7 @@
   function cureClick() {
     const me = view.me;
     if (me.cureUsed) { toast('치료제를 이미 사용했습니다.'); return; }
-    openModal('user', `<h3>치료제 사용</h3><p>치료제를 사용할까요?<br><span style="font-size:26px;color:#aaa">치료제는 1인당 1개이며, 감염 후 5분 이내에만 효과가 있습니다.</span></p>
+    openModal('user', `<h3>치료제 사용</h3><p>치료제를 사용할까요?<br><span style="font-size:26px;color:#aaa">1인당 1개뿐이며 감염 후 5분 이내에만 효과가 있습니다.<br>효과가 있었는지는 알려주지 않습니다.</span></p>
       <div class="btns"><button class="btn primary" data-act="cureOk">사용</button><button class="btn sm" data-act="close">취소</button></div>`);
   }
 

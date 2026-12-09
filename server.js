@@ -18,7 +18,7 @@ function newGame(keepPlayers) {
   game = {
     phase: 'lobby', // lobby | round | break | ended
     hostId: prev && keepPlayers ? prev.hostId : null,
-    settings: prev ? prev.settings : { zombies: 2, roundMin: 20, rounds: 3 },
+    settings: prev ? prev.settings : { zombies: 2, roundMin: 20, rounds: 3, minPlayers: MIN_PLAYERS },
     round: 0,
     roundEndsAt: 0,
     players: [],
@@ -34,7 +34,7 @@ function freshPlayer(id, token, name, code) {
   return {
     id, token, name, code,
     role: 'human', original: false,
-    infectedAt: null, cureUsed: false,
+    infectedAt: null, cureUsed: false, cureRefAt: null, notouchKnown: false,
     score: 0, touchedWith: [], roundTouches: 0,
     inbox: [],
   };
@@ -54,10 +54,15 @@ function canCure(p, t = now()) {
   return p.role === 'zombie' && !p.original && !p.cureUsed && p.infectedAt && t <= p.infectedAt + CURE_WINDOW_MS;
 }
 
-function infect(p, reason, byName) {
+function infect(p, reason) {
   p.role = 'zombie';
   p.infectedAt = now();
-  notify(p, 'infected', { reason, byName, canCure: !p.cureUsed, deadline: p.infectedAt + CURE_WINDOW_MS });
+  // 터치로 감염된 경우 본인도 알 수 없음. 라운드 종료 시 미터치로 좀비가 된 경우만 알림(규칙상 본인이 알 수 있음)
+  if (reason === 'notouch') {
+    p.notouchKnown = true;
+    p.cureRefAt = p.infectedAt;
+    notify(p, 'notouch', { canCure: !p.cureUsed });
+  }
 }
 
 function counts() {
@@ -94,16 +99,23 @@ function startRound(r) {
 function endRound() {
   game.pending = [];
   game.players.forEach((p) => {
-    if (p.roundTouches === 0 && p.role === 'human') infect(p, 'notouch');
+    if (p.roundTouches !== 0 || p.original) return;
+    if (p.role === 'human') infect(p, 'notouch');
+    else {
+      // 이미 몰래 감염된 사람도 똑같은 알림을 받아야 감염 사실이 드러나지 않음
+      p.notouchKnown = true;
+      p.cureRefAt = now();
+      notify(p, 'notouch', { canCure: !p.cureUsed });
+    }
   });
   const c = counts();
   game.lastRoundResult = { round: game.round, ...c };
+  game.players.forEach((p) => notify(p, 'roundEnd', { ...game.lastRoundResult, rounds: game.settings.rounds }));
   if (game.round >= game.settings.rounds || (c.humans === 0 && !game.players.some((p) => canCure(p)))) {
     endGame();
     return;
   }
   game.phase = 'break';
-  game.players.forEach((p) => notify(p, 'roundEnd', { ...game.lastRoundResult, rounds: game.settings.rounds }));
 }
 
 function endGame() {
@@ -141,13 +153,6 @@ function tick() {
       changed = true;
     }
   }
-  // 치료 가능 시간이 끝나는 순간 화면 갱신
-  game.players.forEach((p) => {
-    if (p.role === 'zombie' && p.infectedAt && !p._expiredSent && now() > p.infectedAt + CURE_WINDOW_MS) {
-      p._expiredSent = true;
-      changed = true;
-    }
-  });
   if (changed) broadcast();
 }
 setInterval(tick, 1000);
@@ -187,12 +192,13 @@ function handle(body) {
       if (body.zombies !== undefined) s.zombies = clamp(body.zombies, 1, MAX_PLAYERS - 1, s.zombies);
       if (body.roundMin !== undefined) s.roundMin = clamp(body.roundMin, 1, 60, s.roundMin);
       if (body.rounds !== undefined) s.rounds = clamp(body.rounds, 1, 5, s.rounds);
+      if (body.minPlayers !== undefined) s.minPlayers = clamp(body.minPlayers, 2, MAX_PLAYERS, s.minPlayers);
       return {};
     }
     case 'start': {
       if (!isHost) err('방장만 시작할 수 있습니다.');
       if (game.phase !== 'lobby') err('이미 게임이 진행 중입니다.');
-      if (game.players.length < MIN_PLAYERS) err(`최소 ${MIN_PLAYERS}명이 필요합니다.`);
+      if (game.players.length < game.settings.minPlayers) err(`최소 ${game.settings.minPlayers}명이 필요합니다.`);
       if (game.settings.zombies >= game.players.length) err('좀비 수가 참가자 수보다 적어야 합니다.');
       startGame();
       return {};
@@ -202,7 +208,7 @@ function handle(body) {
       const to = byId(body.to);
       if (!to || to === me) err('대상을 찾을 수 없습니다.');
       if (me.touchedWith.includes(to.id)) err('이미 터치한 상대입니다.');
-      if (game.pending.some((r) => r.from === me.id)) err('이미 보낸 요청이 있습니다. 먼저 취소해주세요.');
+      if (game.pending.some((r) => r.from === me.id && r.to === to.id)) err('이미 요청을 보낸 상대입니다.');
       if (game.pending.some((r) => (r.from === to.id && r.to === me.id))) err(`${to.name}님이 이미 요청을 보냈습니다. 수락해주세요.`);
       game.pending.push({ id: rid(4), from: me.id, to: to.id, at: now() });
       return {};
@@ -229,18 +235,9 @@ function handle(body) {
     case 'useCure': {
       if (game.phase === 'lobby' || game.phase === 'ended') err('게임 중에만 사용할 수 있습니다.');
       if (me.cureUsed) err('치료제를 이미 사용했습니다.');
-      if (me.original) {
-        me.cureUsed = true;
-        notify(me, 'cure', { ok: false, msg: '최초 좀비에게는 치료제가 효과가 없습니다.' });
-        return {};
-      }
-      if (me.role !== 'zombie') err('감염된 상태가 아닙니다. 치료제는 감염 후에 사용하세요.');
-      if (!canCure(me)) err('치료제 사용 가능 시간(감염 후 5분)이 지났습니다.');
+      // 감염 여부와 효과는 본인에게도 알려주지 않음 (최초 좀비·감염 안 된 인간은 효과 없이 소모)
       me.cureUsed = true;
-      me.role = 'human';
-      me.infectedAt = null;
-      me._expiredSent = false;
-      notify(me, 'cure', { ok: true, msg: '치료에 성공했습니다. 다시 인간이 되었습니다.' });
+      if (canCure(me)) { me.role = 'human'; me.infectedAt = null; me.notouchKnown = false; }
       return {};
     }
     case 'ack': {
@@ -272,22 +269,19 @@ function handle(body) {
 
 function doTouch(a, b) {
   a.roundTouches++; b.roundTouches++;
+  a.cureRefAt = b.cureRefAt = now();
   a.touchedWith.push(b.id); b.touchedWith.push(a.id);
   game.pending = game.pending.filter((r) => !((r.from === a.id && r.to === b.id) || (r.from === b.id && r.to === a.id)));
   if (a.role === 'human' && b.role === 'human') {
     a.score++; b.score++;
-    notify(a, 'touched', { name: b.name });
-    notify(b, 'touched', { name: a.name });
   } else if (a.role === 'zombie' && b.role === 'human') {
-    notify(a, 'touched', { name: b.name });
-    infect(b, 'touch', a.name);
+    infect(b, 'touch');
   } else if (b.role === 'zombie' && a.role === 'human') {
-    notify(b, 'touched', { name: a.name });
-    infect(a, 'touch', b.name);
-  } else {
-    notify(a, 'touched', { name: b.name });
-    notify(b, 'touched', { name: a.name });
+    infect(a, 'touch');
   }
+  // 결과와 상관없이 두 사람 모두 같은 알림만 받음
+  notify(a, 'touched', { name: b.name });
+  notify(b, 'touched', { name: a.name });
 }
 
 function join({ name, token, code }) {
@@ -323,7 +317,7 @@ function viewFor(token) {
     serverNow: now(),
     phase: game.phase,
     playerCount: game.players.length,
-    maxPlayers: MAX_PLAYERS, minPlayers: MIN_PLAYERS,
+    maxPlayers: MAX_PLAYERS, minPlayers: game.settings.minPlayers,
   };
   if (!me) return { ...base, me: null };
   const t = now();
@@ -336,10 +330,13 @@ function viewFor(token) {
     me: {
       id: me.id, name: me.name, code: me.code,
       isHost: game.hostId === me.id,
-      role: game.phase === 'lobby' ? null : me.role,
+      // 터치 감염은 본인도 모르므로 '처음 배정된 정체'만 보냄
+      role: game.phase === 'lobby' ? null : (me.original ? 'zombie' : 'human'),
       original: game.phase === 'lobby' ? false : me.original,
+      knownZombie: game.phase !== 'lobby' && me.role === 'zombie' && me.notouchKnown,
       cureUsed: me.cureUsed,
-      cureDeadline: canCure(me, t) ? me.infectedAt + CURE_WINDOW_MS : null,
+      // 마지막 터치(또는 미터치로 좀비가 된 시점) 후 5분: 누구에게나 똑같이 보이므로 감염 여부가 드러나지 않음
+      cureWindowEnd: !me.cureUsed && me.cureRefAt && t < me.cureRefAt + CURE_WINDOW_MS ? me.cureRefAt + CURE_WINDOW_MS : null,
       roundTouches: me.roundTouches,
       touchedWith: me.touchedWith,
     },
