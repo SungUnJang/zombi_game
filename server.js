@@ -111,11 +111,14 @@ function endRound() {
   const c = counts();
   game.lastRoundResult = { round: game.round, ...c };
   game.players.forEach((p) => notify(p, 'roundEnd', { ...game.lastRoundResult, rounds: game.settings.rounds }));
-  if (game.round >= game.settings.rounds || (c.humans === 0 && !game.players.some((p) => canCure(p)))) {
+  if (game.round >= game.settings.rounds) {
+    // 마지막 라운드: 바로 결과 공개. 치료 가능 시간이 남아 있어도 지금 좀비면 좀비로 집계
     endGame();
     return;
   }
   game.phase = 'break';
+  // 모두 좀비여도 치료제로 탈출할 수 있는 사람이 있으면 끝내지 않음 (tick에서 계속 확인)
+  if (c.humans === 0 && !game.players.some((p) => canCure(p))) endGame();
 }
 
 function endGame() {
@@ -146,6 +149,11 @@ function tick() {
     endRound();
     changed = true;
   }
+  if (game.phase === 'grace' && now() >= game.graceEndsAt) {
+    endGame();
+    changed = true;
+  }
+  // 모두 좀비가 됐더라도 5분 안에 치료제를 쓸 수 있는 사람이 남아 있으면 게임을 끝내지 않음
   if ((game.phase === 'round' || game.phase === 'break') && game.players.length) {
     const allZ = game.players.every((p) => p.role === 'zombie');
     if (allZ && !game.players.some((p) => canCure(p))) {
@@ -236,8 +244,9 @@ function handle(body) {
       if (game.phase === 'lobby' || game.phase === 'ended') err('게임 중에만 사용할 수 있습니다.');
       if (me.cureUsed) err('치료제를 이미 사용했습니다.');
       // 감염 여부와 효과는 본인에게도 알려주지 않음 (최초 좀비·감염 안 된 인간은 효과 없이 소모)
+      const works = canCure(me); // 사용 처리 전에 판정해야 함
       me.cureUsed = true;
-      if (canCure(me)) { me.role = 'human'; me.infectedAt = null; me.notouchKnown = false; }
+      if (works) { me.role = 'human'; me.infectedAt = null; me.notouchKnown = false; }
       return {};
     }
     case 'ack': {
@@ -326,6 +335,7 @@ function viewFor(token) {
     settings: game.settings,
     round: game.round,
     roundEndsAt: game.roundEndsAt,
+    graceEndsAt: game.graceEndsAt || 0,
     hostId: game.hostId,
     me: {
       id: me.id, name: me.name, code: me.code,

@@ -175,7 +175,11 @@
       const mode = view.phase + ':' + (me.isHost ? 'h' : 'p') + ':' + r.humans + ':' + r.zombies + ':' + view.round;
       if (wrap.dataset.mode !== mode) {
         wrap.dataset.mode = mode;
-        wrap.innerHTML = view.phase === 'break'
+        wrap.innerHTML = view.phase === 'grace'
+          ? `<div class="g-break"><div class="big">마지막 라운드 종료</div>
+              치료제 사용 가능 시간이 끝나면 결과가 공개됩니다<br>
+              <span class="cnt" id="g-grace" style="font-family:Oswald,sans-serif;font-size:44px"></span></div>`
+          : view.phase === 'break'
           ? `<div class="g-break"><div class="big">${view.round}라운드 종료</div>
               인간 <span class="cnt">${r.humans}</span>명 · 좀비 <span class="cnt">${r.zombies}</span>명
               ${me.isHost ? `<br><button class="btn primary" data-act="nextRound">${view.round + 1}라운드 시작</button>` : '<br><span style="color:#999;font-size:28px">방장이 다음 라운드를 시작합니다</span>'}</div>`
@@ -238,6 +242,8 @@
       t.textContent = mmss(left);
       t.classList.toggle('urgent', left <= 60000);
     }
+    const gr = $('#g-grace');
+    if (gr && view.phase === 'grace') gr.textContent = mmss(view.graceEndsAt - sNow());
     const c2 = $('#g-cure-2');
     const d = view.me.cureWindowEnd;
     c2.textContent = d && d - sNow() > 0 ? `사용 가능 시간 ${mmss(d - sNow())}` : '';
@@ -304,7 +310,7 @@
       vibrate(200);
       openModal(k, `<h3 class="amber">${d.round}라운드 종료</h3>
         <div class="stat"><div>인간<b>${d.humans}</b></div><div class="z">좀비<b>${d.zombies}</b></div></div>
-        <p style="font-size:26px;color:#aaa">${d.round >= d.rounds ? '마지막 라운드가 끝났습니다. 확인을 누르면 최종 결과가 공개됩니다.' : `총 ${d.rounds}라운드 중 ${d.round}라운드가 끝났습니다.`}</p>${ok}`);
+        <p style="font-size:26px;color:#aaa">${d.round >= d.rounds ? '마지막 라운드가 끝났습니다.' : `총 ${d.rounds}라운드 중 ${d.round}라운드가 끝났습니다.`}</p>${ok}`);
     } else {
       openModal(k, `<p>${esc(JSON.stringify(d))}</p>${ok}`);
     }
@@ -456,7 +462,7 @@
   function cureClick() {
     const me = view.me;
     if (me.cureUsed) { toast('치료제를 이미 사용했습니다.'); return; }
-    openModal('user', `<h3>치료제 사용</h3><p>치료제를 사용할까요?<br><span style="font-size:26px;color:#aaa">1인당 1개뿐이며 감염 후 5분 이내에만 효과가 있습니다.<br>효과가 있었는지는 알려주지 않습니다.</span></p>
+    openModal('user', `<h3>치료제 사용</h3><p>치료제를 사용할까요?<br><span style="font-size:26px;color:#aaa">1인당 1개뿐이며 감염 후 5분 이내에만 효과가 있습니다.<br>효과가 있었는지는 알려주지 않습니다.${view.round >= view.settings.rounds ? '<br><b style="color:#f2a93b">마지막 라운드는 라운드가 끝나기 전에 사용해야 인간으로 인정됩니다.</b>' : ''}</span></p>
       <div class="btns"><button class="btn primary" data-act="cureOk">사용</button><button class="btn sm" data-act="close">취소</button></div>`);
   }
 
