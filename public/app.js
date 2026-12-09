@@ -16,13 +16,17 @@
   // ───── 화면 맞춤 (브라우저 주소창에 가려지지 않도록 전체 표시) ─────
   const stage = $('#stage');
   function fit() {
-    const vv = window.visualViewport;
-    const w = vv ? vv.width : window.innerWidth;
-    const h = vv ? vv.height : window.innerHeight;
+    // 키보드가 올라와 있는 동안에는 크기를 바꾸지 않음 (키보드가 내려간 뒤 화면이 밀려 내려가는 문제 방지)
+    const a = document.activeElement;
+    if (a && a.tagName === 'INPUT') return;
+    window.scrollTo(0, 0);
+    const w = window.innerWidth, h = window.innerHeight;
     const s = Math.min(w / 940, h / 1672);
+    stage.style.top = '50%';
     stage.style.transform = `translate(-50%, -50%) scale(${s})`;
-    if (vv) { stage.style.top = (vv.offsetTop + h / 2) + 'px'; }
   }
+  // 입력이 끝나면 화면 위치를 원래대로
+  document.addEventListener('focusout', () => setTimeout(fit, 120));
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', () => setTimeout(fit, 300));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
@@ -148,7 +152,7 @@
       <div class="srow"><span class="lbl">최초 좀비 수</span>${step('zombies', s.zombies, '명')}</div>
       <div class="srow"><span class="lbl">라운드 시간</span>${step('roundMin', s.roundMin, '분')}</div>
       <div class="srow"><span class="lbl">라운드 수</span>${step('rounds', s.rounds, '회')}</div>`;
-    $('#lobby-mycode').innerHTML = `내 닉네임 <b style="letter-spacing:0">${esc(me.name)}</b> · 재입장 코드 <b>${me.code}</b><br><span style="font-size:24px;color:#888">다른 브라우저로 다시 들어올 때 필요해요</span>`;
+    $('#lobby-mycode').innerHTML = (me.isHost ? '' : '<span style="font-size:24px;color:#888">게임 설정은 방장(👑)만 바꿀 수 있어요</span><br>') + `내 닉네임 <b style="letter-spacing:0">${esc(me.name)}</b> · 재입장 코드 <b>${me.code}</b><br><span style="font-size:24px;color:#888">다른 브라우저로 다시 들어올 때 필요해요</span>`;
 
     const can = n >= view.minPlayers && s.zombies < n;
     $('#lobby-actions').innerHTML = (me.isHost
@@ -361,7 +365,8 @@
     const j = await api('join', { name, code });
     if (!j) return;
     token = j.token; localStorage.setItem(TOKEN_KEY, token); localStorage.setItem('zg_name', name);
-    closeModal(); connect();
+    if (document.activeElement) document.activeElement.blur();
+    closeModal(); connect(); setTimeout(fit, 150);
   }
 
   // ───── 클릭 처리 ─────
